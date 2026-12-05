@@ -1,6 +1,6 @@
 _EMPLOYER="descript"
 
-if [[ $(uname -s) == "Darwin" ]]; then
+if [[ $OSTYPE == darwin* ]]; then
 	_EMACS=/opt/homebrew/bin/emacs
 	_EMACS_C="${_EMACS}client"
 	#_EMACS="/Applications/Emacs.app/Contents/MacOS/Emacs --daemon"
@@ -17,20 +17,24 @@ DISABLE_UPDATE_PROMPT=true
 DISABLE_AUTO_UPDATE=true
 
 plugins=(git golang python gcloud brew gh kubectl terraform rust)
-if [[ $(uname -s) == "Darwin" ]]; then
+if [[ $OSTYPE == darwin* ]]; then
 	plugins+=(macos)
+	# OrbStack adds this in .zprofile. Keep the same completion cache in non-login shells.
+	if [[ -d "$HOME/.orbstack/shell/completions/zsh" ]] && (( ! ${fpath[(Ie)$HOME/.orbstack/shell/completions/zsh]} )); then
+		fpath+=("$HOME/.orbstack/shell/completions/zsh")
+	fi
 fi
 
 source $ZSH/oh-my-zsh.sh
 
 alias es="${_EMACS} --daemon"
 alias ek="${_EMACS_C} --eval \"(progn (setq kill-emacs-hook 'nil) (kill-emacs))\""
-alias ekk="kill -9 $(ps -Ao 'pid,command' | grep '[e]macs' | awk '{print $1}')"
+alias ekk="pkill -9 -f '[e]macs'"
 #alias eclean="rm -rf ~/.emacs.d; mkdir -p ~/.emacs.d; ln -s ~/my_src/dotfiles/init.el ~/.emacs.d/init.el"
 #alias eclean="rm -r ~/.emacs.d; (cd ~/external_src/prelude && git clean -fdx && git pull); ln -s ~/external_src/prelude ~/.emacs.d; cp ~/external_src/prelude/sample/prelude-modules.el ~/.emacs.d/; echo \"(require 'prelude-helm)\" >> ~/.emacs.d/prelude-modules.el; echo \"(require 'prelude-helm-everywhere)\" >> ~/.emacs.d/prelude-modules.el; echo \"(require 'prelude-go)\" >> ~/.emacs.d/prelude-modules.el; echo \"(require 'prelude-clojure)\" >> ~/.emacs.d/prelude-modules.el; ln -s ~/my_src/dotfiles/prelude/personal.el ~/.emacs.d/personal"
 alias eclean="rm -r ~/.emacs.d; (cd ~/external_src/prelude && git clean -fdx && git pull); ln -s ~/external_src/prelude ~/.emacs.d; ln -s ~/my_src/dotfiles/prelude/personal.el ~/.emacs.d/personal"
 
-if [[ $(uname -s) == "Darwin" ]]; then
+if [[ $OSTYPE == darwin* ]]; then
 	export VISUAL="${_EMACS_C} -c -n"
 	alias E="${_EMACS_C} -c -n"
 	alias e="${_EMACS_C} -ct"
@@ -83,7 +87,7 @@ if [[ $(uname -s) == "Darwin" ]]; then
 	alias ag='rg --hidden'
 	alias rg='rg --hidden'
 	alias remove-whitespace="gsed -i 's/[ \t]*$//'"
-elif [[ $(uname -s) == "Linux" ]]; then
+elif [[ $OSTYPE == linux* ]]; then
 	alias E="${_EMACS_C} -ct"
 	if [[ -d ~/go/bin ]]; then
 		PATH="~/go/bin/:$PATH"
@@ -455,13 +459,27 @@ npmu() {
 	npm ls -depth 0 --json | jq ".dependencies | keys" | jq -r '@sh' | tr -d "'" | tr " " "\n" | xargs -I__ npm i --save __@latest
 }
 
-if which mise >/dev/null; then
-	_MISE=$(which mise)
-	eval "$(${_MISE} activate zsh --shims)"
+if command -v mise >/dev/null; then
+	eval "$(command mise activate zsh --shims)"
 fi
 
 if command -v twig >/dev/null 2>&1; then
-	eval "$(twig shell-init zsh)"
+	_twig_load() {
+		local shell_init wrapper=$functions[twig]
+		shell_init=$(command twig shell-init zsh) || return
+		eval "$shell_init" || return
+		# Only dispatch if shell-init replaced our wrapper.
+		[[ $functions[twig] != "$wrapper" ]]
+	}
+
+	twig() {
+		_twig_load && twig "$@"
+	}
+
+	_twig_lazy_complete() {
+		_twig_load && _twig_complete "$@"
+	}
+	compdef _twig_lazy_complete twig
 fi
 
 # Added by LM Studio CLI (lms)
@@ -486,7 +504,14 @@ code_locs() {
 	scc "${1:-.}" --by-file -s code --exclude-dir .git,node_modules,dist,build,coverage,vendor,tmp,out,target,.next,.turbo --no-min-gen --no-large
 }
 
-source <(fzf --zsh)
+_fzf_shell="${HOMEBREW_PREFIX:-}/opt/fzf/shell"
+if [[ -n "${HOMEBREW_PREFIX:-}" && -r "$_fzf_shell/key-bindings.zsh" && -r "$_fzf_shell/completion.zsh" ]]; then
+	source "$_fzf_shell/key-bindings.zsh"
+	source "$_fzf_shell/completion.zsh"
+elif command -v fzf >/dev/null; then
+	source <(fzf --zsh)
+fi
+unset _fzf_shell
 
 alias isodate='date -u +"%Y-%m-%dT%H:%M:%SZ"'
 alias tz='date +"%z"'

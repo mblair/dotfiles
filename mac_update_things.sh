@@ -242,6 +242,13 @@ gh extension install github/gh-stack
 brew outdated
 brew outdated --cask
 
+# Let Zsh rebuild its completion cache after the shell and CLI updates.
+# A pseudo-terminal also loads interactive plugins when the updater is scheduled.
+if ! SHELL_SESSIONS_DISABLE=1 /usr/bin/script -q /dev/null /bin/zsh -lic \
+	'(( $+functions[compdef] )) && [[ -s "$ZSH_COMPDUMP" ]]' </dev/null >/dev/null; then
+	echo "Could not warm the Zsh completion cache" >&2
+fi
+
 set +x
 
 # Show new formulae added to Homebrew in the last week
