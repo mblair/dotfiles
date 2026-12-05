@@ -31,7 +31,6 @@ alias ekk="kill -9 $(ps -Ao 'pid,command' | grep '[e]macs' | awk '{print $1}')"
 alias eclean="rm -r ~/.emacs.d; (cd ~/external_src/prelude && git clean -fdx && git pull); ln -s ~/external_src/prelude ~/.emacs.d; ln -s ~/my_src/dotfiles/prelude/personal.el ~/.emacs.d/personal"
 
 if [[ $(uname -s) == "Darwin" ]]; then
-	FPATH="$(brew --prefix)/share/zsh/site-functions:${FPATH}"
 	export VISUAL="${_EMACS_C} -c -n"
 	alias E="${_EMACS_C} -c -n"
 	alias e="${_EMACS_C} -ct"
@@ -57,8 +56,6 @@ if [[ $(uname -s) == "Darwin" ]]; then
 		export PATH="/Users/matt/venv/bin:$PATH"
 	fi
 
-	export PATH="$(brew --prefix)/sbin:$PATH"
-
 	if [[ -d "$HOME/.cabal/bin" ]]; then
 		export PATH="$HOME/.cabal/bin:$PATH"
 	fi
@@ -79,10 +76,9 @@ if [[ $(uname -s) == "Darwin" ]]; then
 	#	export PATH="/usr/local/Cellar/node/${_NODE_VERSION}/bin:$PATH"
 	#fi
 
-	_PYTHON_VERSION=$(brew info python --json | jq -r '.[0].versions.stable' | cut -d'.' -f1-2)
-	export PATH="/opt/homebrew/opt/python@${_PYTHON_VERSION}/libexec/bin:$PATH"
-	_PG_VER=$(brew list | grep postgresql | cut -d'@' -f2)
-	export PATH="/opt/homebrew/opt/postgresql@${_PG_VER}/bin:$PATH"
+	if [[ -n "${HOMEBREW_PREFIX:-}" && -d "$HOMEBREW_PREFIX/opt/python/libexec/bin" ]]; then
+		export PATH="$HOMEBREW_PREFIX/opt/python/libexec/bin:$PATH"
+	fi
 
 	alias ag='rg --hidden'
 	alias rg='rg --hidden'
@@ -494,8 +490,6 @@ source <(fzf --zsh)
 
 alias isodate='date -u +"%Y-%m-%dT%H:%M:%SZ"'
 alias tz='date +"%z"'
-
-source <(kubectl-argo-rollouts completion zsh)
 
 # Added by Antigravity CLI installer
 export PATH="/Users/matt/.local/bin:$PATH"

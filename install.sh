@@ -74,7 +74,11 @@ fi
 
 ln -sf "${_HERE}/bashrc" "${_BASH_RC}"
 
-git clone https://github.com/robbyrussell/oh-my-zsh ~/.oh-my-zsh || (cd ~/.oh-my-zsh/ && git pull)
+if [[ -e ~/.oh-my-zsh/.git ]]; then
+	git -C ~/.oh-my-zsh pull
+else
+	git clone https://github.com/robbyrussell/oh-my-zsh.git ~/.oh-my-zsh
+fi
 mkdir -p ~/.zsh/completion/ ~/external_src/
 
 if [[ $(uname -s) == "Linux" ]]; then

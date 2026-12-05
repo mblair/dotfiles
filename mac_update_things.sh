@@ -114,13 +114,8 @@ fi
 #pip install -U autopep8 virtualenv howdoi ramlfications pockyt proselint
 #pip freeze | cut -d= -f1 | xargs pip install -U
 
-if [[ -d ~/.oh-my-zsh ]]; then
-	cd ~/.oh-my-zsh
-	git pull
-else
-	git clone https://github.com/robbyrussell/oh-my-zsh.git ~/.oh-my-zsh
-fi
-
+# Run machine-wide updates outside the caller's project.
+cd "$HOME"
 brew update
 
 #brew install node || brew upgrade node
@@ -225,7 +220,7 @@ fi
 "${_HERE}"/update.sh --prefix ${_EMPLOYER} --recurse
 
 if [[ "${_RESOLVE_CLONES}" == true ]]; then
-	mise run resolve-clones -- -p "${_EMPLOYER}"
+	(cd "${_HERE}" && mise run resolve-clones -- -p "${_EMPLOYER}")
 fi
 
 if [[ -f ~/my_src/private/install.sh ]]; then
