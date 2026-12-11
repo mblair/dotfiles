@@ -201,7 +201,7 @@ PY
 "${_HERE}"/install_claude.sh
 
 for _pipx in token-count llm shot-scraper black ttok git-delete-merged-branches sqlite-utils; do
-	pipx install ${_pipx} --force || pipx reinstall ${_pipx}
+	pipx upgrade --install "${_pipx}"
 done
 #llm install --upgrade llm-ollama llm-video-frames
 
