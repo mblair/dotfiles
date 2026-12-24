@@ -7,6 +7,7 @@ node = "lts"
 'npm:@earendil-works/pi-coding-agent' = 'latest'
 'npm:@github/copilot' = 'latest'
 'npm:@googleworkspace/cli' = { version = 'latest', allow_builds = ['@googleworkspace/cli'] }
+'npm:@kitlangton/ghui' = 'latest'
 'npm:@openai/codex' = 'latest'
 'npm:ccusage' = 'latest'
 'npm:claudefm' = { version = 'latest', allow_low_downloads = true }
