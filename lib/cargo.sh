@@ -22,9 +22,6 @@ upgrade_cargo_project() (
 		_before=$(shasum -a 256 "${_manifest}")
 		_args+=(--recursive false)
 	fi
-	if grep -Eq '^[[:space:]]*tokio-quiche[[:space:]]*=' "${_manifest}" && grep -Eq '^[[:space:]]*boring[[:space:]]*=' "${_manifest}"; then
-		_args+=(--exclude boring)
-	fi
 	cargo upgrade "${_args[@]}"
 
 	if [[ "${_mode}" == --prune ]]; then
