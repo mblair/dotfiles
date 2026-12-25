@@ -439,8 +439,9 @@ av1tohevc() {
 		"$out"
 }
 
-if [[ -d $HOME/.cargo ]]; then
-	. "$HOME/.cargo/env"
+if [[ -d $HOME/.cargo/bin ]]; then
+	# Prefer rustup over Homebrew. The later mise activation keeps project overrides first.
+	path=("$HOME/.cargo/bin" "${(@)path:#$HOME/.cargo/bin}")
 fi
 
 if [[ -d $HOME/.go/bin ]]; then

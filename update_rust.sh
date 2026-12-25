@@ -12,7 +12,10 @@ if ! rustup update; then
 	rustup update
 fi
 
-# Use the updated stable toolchain even if the default or current directory pins an older one.
+# Keep the global default on the rolling stable channel.
+rustup default stable
+
+# Use stable for installs even when the current directory pins an older toolchain.
 rustup run stable cargo install cargo-edit superseedr bttf
 rustup run stable cargo install cargo-shear --locked
 
