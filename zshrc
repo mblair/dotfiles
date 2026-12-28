@@ -522,3 +522,34 @@ export PATH="/Users/matt/.local/bin:$PATH"
 
 # Added by Antigravity CLI installer
 export PATH="/Users/matthew/.local/bin:$PATH"
+
+# Make 4K Descript copies of widescreen GoPro clips.
+gopro4k() {
+  emulate -L zsh
+  (( $# )) || { print -u2 'Usage: gopro4k clip.MP4 [more clips ...]'; return 2; }
+  local src dst temp
+  local -i failed=0
+  for src in "$@"; do
+    src=${src:a}
+    [[ -f $src ]] || { print -u2 -r "Missing file: $src"; failed=1; continue; }
+    dst="${src:r}_4K.mp4"
+    [[ ! -e $dst ]] || { print -r "Skipping existing file: $dst"; continue; }
+    temp=$(mktemp -d "${src:h}/.gopro4k.XXXXXXXX") || return 1
+    {
+      if command ffmpeg -hide_banner -loglevel warning -stats -nostdin -n -i "$src" \
+        -map 0:v:0 -map '0:a?' -vf 'scale=3840:2160:flags=lanczos' \
+        -c:v libx264 -pix_fmt yuv420p -preset fast -crf 18 -c:a copy \
+        -movflags +faststart "$temp/output.mp4" &&
+        command mv -n "$temp/output.mp4" "$dst" && [[ ! -e $temp/output.mp4 ]]; then
+        print -r "Created $dst"
+      else
+        print -u2 -r "Conversion failed: $src"
+        failed=1
+      fi
+    } always {
+      [[ -f $temp/output.mp4 ]] && command unlink "$temp/output.mp4"
+      command rmdir "$temp"
+    }
+  done
+  return $failed
+}
