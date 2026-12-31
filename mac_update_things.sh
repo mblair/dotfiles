@@ -5,8 +5,7 @@ set -xueo pipefail
 export HOMEBREW_INSTALL_CLEANUP=1
 export HOMEBREW_NO_ASK=1
 
-_EMPLOYER="descript"
-_RESOLVE_CLONES=false
+_PRIVATE_ARGS=()
 
 _HERE=$(
 	cd "$(dirname "$0")"
@@ -16,12 +15,12 @@ _HERE=$(
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 	--resolve-clones)
-		_RESOLVE_CLONES=true
+		_PRIVATE_ARGS+=(--resolve-clones)
 		shift
 		;;
 	-h | --help)
 		echo "Usage: $0 [--resolve-clones]"
-		echo "  --resolve-clones    Run mise run resolve-clones -- -p ${_EMPLOYER} after update.sh"
+		echo "  --resolve-clones    Resolve clones in the optional private updater"
 		exit 0
 		;;
 	*)
@@ -31,6 +30,7 @@ while [[ $# -gt 0 ]]; do
 	esac
 done
 
+set +x
 # Shells can retain expired tokens after the saved gh login has been refreshed.
 # Fall back only for rejected credentials, and only after verifying that login.
 if command -v gh >/dev/null 2>&1 && [[ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]]; then
@@ -43,34 +43,15 @@ if command -v gh >/dev/null 2>&1 && [[ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]]; t
 	unset _gh_auth_error
 fi
 
-list_wedged_employer_clones() {
-	_outer_dir=~/"${_EMPLOYER}"_src
-	[[ -d "${_outer_dir}" ]] || return 0
+set -x
+# shellcheck source=lib/cli-tools.sh
+source "${_HERE}/lib/cli-tools.sh"
 
-	for _clone_path in "${_outer_dir}"/"${_EMPLOYER}" "${_outer_dir}"/"${_EMPLOYER}"-*; do
-		[[ -d "${_clone_path}" ]] || continue
-		git -C "${_clone_path}" rev-parse --is-inside-work-tree &>/dev/null || continue
-
-		_git_dir=$(git -C "${_clone_path}" rev-parse --git-dir 2>/dev/null) || continue
-		_reason=""
-		if [[ -d "${_clone_path}/${_git_dir}/rebase-merge" ]] || [[ -d "${_clone_path}/${_git_dir}/rebase-apply" ]]; then
-			_reason="rebase"
-		elif [[ -f "${_clone_path}/${_git_dir}/MERGE_HEAD" ]]; then
-			_reason="merge"
-		elif [[ -f "${_clone_path}/${_git_dir}/CHERRY_PICK_HEAD" ]]; then
-			_reason="cherry-pick"
-		elif [[ -f "${_clone_path}/${_git_dir}/REVERT_HEAD" ]]; then
-			_reason="revert"
-		elif [[ -f "${_clone_path}/${_git_dir}/BISECT_LOG" ]]; then
-			_reason="bisect"
-		elif [[ -n "$(git -C "${_clone_path}" diff --name-only --diff-filter=U)" ]]; then
-			_reason="unmerged paths"
-		fi
-
-		if [[ -n "${_reason}" ]]; then
-			printf "%s\t%s\n" "$(basename "${_clone_path}")" "${_reason}"
-		fi
-	done
+private_update() {
+	local hook="$HOME/my_src/private/mac-update.sh"
+	if [[ -f $hook ]]; then
+		DOTFILES_ROOT="$_HERE" bash "$hook" "$@"
+	fi
 }
 
 # pnpm's global virtual store symlinks every mise npm:* install into
@@ -135,20 +116,13 @@ for _pkg in bash git git-extras gnu-sed gnupg irssi jq s3cmd shellcheck ssh-copy
 done
 
 if [[ -d /Applications/Xcode.app ]]; then
-    brew install Nonchalant/appicon/appicon || brew upgade Nonchalant/appicon/appicon
+	brew install Nonchalant/appicon/appicon || brew upgrade Nonchalant/appicon/appicon
 fi
 
 go install github.com/shurcooL/markdownfmt@latest
-# Use checksum-verified release binaries to avoid Go checksum database lookup failures.
-curl -fsSL https://raw.githubusercontent.com/asheshgoplani/agent-deck/main/install.sh | bash -s -- --non-interactive
-
-for integration in claude codex cursor opencode; do
-	herdr integration install "$integration"
-done
+install_cli_tool mac agent-deck
 
 repair_broken_mise_npm_tools
-codex mcp add chrome-devtools -- npx chrome-devtools-mcp@latest || true
-claude mcp add chrome-devtools --scope user npx chrome-devtools-mcp@latest || true
 
 (
 	cd "${_HERE}"
@@ -160,45 +134,13 @@ eval "$(mise activate bash)"
 
 curl -fsSL https://bun.com/install | bash
 
-# The installer endpoint can return gzip even without Accept-Encoding.
-curl --compressed -fsSL https://antigravity.google/cli/install.sh | bash
-
-python3 - <<'PY'
-import json
-import os
-from pathlib import Path
-from stat import S_IMODE
-from tempfile import NamedTemporaryFile
-
-settings_path = (Path.home() / ".gemini/antigravity-cli/settings.json").resolve()
-try:
-    with settings_path.open(encoding="utf-8") as settings_file:
-        settings = json.load(settings_file)
-        mode = S_IMODE(os.fstat(settings_file.fileno()).st_mode)
-except FileNotFoundError:
-    settings = {}
-    mode = 0o600
-
-if not isinstance(settings, dict):
-    raise SystemExit(f"Expected a JSON object in {settings_path}")
-if settings.get("modelProvider") != "gemini":
-    settings["modelProvider"] = "gemini"
-    settings_path.parent.mkdir(parents=True, exist_ok=True)
-    temp_file = NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=settings_path.parent, delete=False
-    )
-    temp_path = Path(temp_file.name)
-    try:
-        with temp_file:
-            json.dump(settings, temp_file, indent=2, ensure_ascii=False)
-            temp_file.write("\n")
-        temp_path.chmod(mode)
-        temp_path.replace(settings_path)
-    finally:
-        temp_path.unlink(missing_ok=True)
-PY
+install_cli_tool mac agy
+bash "${_HERE}/configure-antigravity.sh"
 
 "${_HERE}"/install_claude.sh
+codex mcp add chrome-devtools -- npx chrome-devtools-mcp@latest || true
+claude mcp add chrome-devtools --scope user npx chrome-devtools-mcp@latest || true
+bash "${_HERE}/configure-herdr.sh"
 
 for _pipx in token-count llm shot-scraper black ttok git-delete-merged-branches sqlite-utils; do
 	pipx upgrade --install "${_pipx}"
@@ -217,27 +159,11 @@ if [[ -d "${_WHISPER_DIR}" ]]; then
 	cmake --build "${_WHISPER_DIR}/build" --config Release --parallel
 fi
 
-"${_HERE}"/update.sh --prefix ${_EMPLOYER} --recurse
-
-if [[ "${_RESOLVE_CLONES}" == true ]]; then
-	(cd "${_HERE}" && mise run resolve-clones -- -p "${_EMPLOYER}")
-fi
-
-if [[ -f ~/my_src/private/install.sh ]]; then
-	~/my_src/private/install.sh
-fi
-
-if [[ -f ~/my_src/private/${_EMPLOYER}_install.sh ]]; then
-	~/my_src/private/${_EMPLOYER}_install.sh
-fi
-
-if [[ -f ~/my_src/private/${_EMPLOYER}_update.sh ]]; then
-	~/my_src/private/${_EMPLOYER}_update.sh mac-update
-fi
+private_update update ${_PRIVATE_ARGS[@]+"${_PRIVATE_ARGS[@]}"}
 
 "${_HERE}"/update_rust.sh
 
-gh extension install github/gh-stack
+bash "${_HERE}/install-gh-stack.sh" mac
 
 brew outdated
 brew outdated --cask
@@ -271,16 +197,6 @@ else
 	echo "homebrew-core not found at ${_HOMEBREW_CORE_PATH}"
 fi
 
-echo "=== ${_EMPLOYER} wedged clone summary ==="
-_WEDGED_CLONES=$(list_wedged_employer_clones)
-if [[ -n "${_WEDGED_CLONES}" ]]; then
-	echo "${_WEDGED_CLONES}" | while IFS=$'\t' read -r clone_name reason; do
-		printf "%-24s %s\n" "${clone_name}" "${reason}"
-	done
-	echo
-	echo "Run: mise run resolve-clones -- -p ${_EMPLOYER}"
-else
-	echo "No wedged ${_EMPLOYER} clones found."
-fi
+private_update summary
 
 grep agent ~/.zshrc || true

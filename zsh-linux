@@ -1,0 +1,15 @@
+# Load after Oh My Zsh and mise. Syntax highlighting must run last.
+alias ag="rg"
+export AUTOWT_TERMINAL_MODE=inplace
+if [[ -r /usr/share/autojump/autojump.sh ]]; then
+	source /usr/share/autojump/autojump.sh
+fi
+
+source "${${(%):-%x}:A:h}/zsh-common"
+
+if [[ -r $HOME/external_src/fzf-tab/fzf-tab.plugin.zsh ]]; then
+	source "$HOME/external_src/fzf-tab/fzf-tab.plugin.zsh"
+fi
+if [[ -r /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]]; then
+	source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+fi

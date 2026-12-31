@@ -4,7 +4,7 @@ set -xueo pipefail
 
 if ! rustup update; then
 	echo "rustup update failed; retrying."
-	if rustup toolchain list | grep -q '^nightly-'; then
+	if rustup toolchain list | grep '^nightly-' >/dev/null; then
 		echo "Reinstalling nightly toolchain (recover from partial install / conflicts)."
 		rustup toolchain uninstall nightly 2>/dev/null || true
 		rustup toolchain install nightly

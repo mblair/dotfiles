@@ -59,11 +59,13 @@ else
 		curl -sSL https://get.docker.com/ | sudo sh
 	fi
 
-	sudo apt update
-	sudo apt -y dist-upgrade
-	sudo apt -y install autojump silversearcher-ag git emacs-nox vim htop curl wget tmux jq ruby build-essential strace locate tcpdump shellcheck mtr traceroute iftop reptyr zsh whois moreutils
+	# shellcheck source=lib/ubuntu.sh
+	source "${_HERE}/lib/ubuntu.sh"
+	ubuntu_update
+	ubuntu_apt -y dist-upgrade
+	ubuntu_install_base silversearcher-ag git emacs-nox htop curl wget tmux jq ruby build-essential strace locate tcpdump mtr traceroute iftop zsh whois moreutils
 	sudo chsh -s /bin/zsh "$_ME"
-	sudo apt -y purge unattended-upgrades lxd snapd lxcfs
+	ubuntu_apt -y purge unattended-upgrades lxd snapd lxcfs
 fi
 
 if [[ $(uname -s) == "Darwin" ]]; then
@@ -74,11 +76,7 @@ fi
 
 ln -sf "${_HERE}/bashrc" "${_BASH_RC}"
 
-if [[ -e ~/.oh-my-zsh/.git ]]; then
-	git -C ~/.oh-my-zsh pull
-else
-	git clone https://github.com/robbyrussell/oh-my-zsh.git ~/.oh-my-zsh
-fi
+git_ensure_oh_my_zsh ~/.oh-my-zsh
 mkdir -p ~/.zsh/completion/ ~/external_src/
 
 if [[ $(uname -s) == "Linux" ]]; then
@@ -92,7 +90,6 @@ else
 fi
 
 ln -sf "${_HERE}/gitconfig" ~/.gitconfig
-ln -sf "${_HERE}/npmrc" ~/.npmrc
 ln -sf "${_HERE}/gitignore_global" ~/.gitignore_global
 ln -sf "${_HERE}/inputrc" ~/.inputrc
 ln -sf "${_HERE}/tmux.conf" ~/.tmux.conf
@@ -103,8 +100,7 @@ ln -sf "${_HERE}/mise-global.toml" ~/.config/mise/config.toml
 mkdir -p ~/.config/ghostty/
 ln -sf "${_HERE}/ghostty-config" ~/.config/ghostty/config
 
-mkdir -p ~/.config/herdr/
-ln -sf "${_HERE}/herdr-config.toml" ~/.config/herdr/config.toml
+bash "${_HERE}/configure-herdr.sh" --config-only
 
 mkdir -p "${_HERE}/vim/autoload"
 
@@ -147,14 +143,12 @@ if [[ $(uname -s) == "Linux" ]]; then
 		curl -LO "https://get.golang.org/$(uname)/go_installer" && chmod +x go_installer && ./go_installer && rm go_installer
 	fi
 
-	type -p curl >/dev/null || (sudo apt update && sudo apt install curl -y)
-
 	if ! command -v gh >/dev/null 2>&1; then
 		curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg &&
 			sudo chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg &&
 			echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null &&
-			sudo apt update &&
-			sudo apt install gh -y
+			ubuntu_update &&
+			ubuntu_apt install gh -y
 	fi
 
 	cp /usr/share/zoneinfo/UTC /etc/localtime || true

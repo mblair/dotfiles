@@ -1,0 +1,21 @@
+# Shared interactive settings. Load after compinit and PATH setup.
+alias m="mise"
+alias c="clear"
+if (( $+commands[fd] || ! $+commands[fdfind] )); then
+	alias f="fd -H"
+else
+	alias f="fdfind -H"
+fi
+
+if [[ -r ~/my_src/private/zsh/personal.zsh ]]; then
+	source ~/my_src/private/zsh/personal.zsh
+fi
+
+_fzf_shell="${HOMEBREW_PREFIX:-}/opt/fzf/shell"
+if [[ -n "${HOMEBREW_PREFIX:-}" && -r "$_fzf_shell/key-bindings.zsh" && -r "$_fzf_shell/completion.zsh" ]]; then
+	source "$_fzf_shell/key-bindings.zsh"
+	source "$_fzf_shell/completion.zsh"
+elif command -v fzf >/dev/null; then
+	source <(fzf --zsh)
+fi
+unset _fzf_shell

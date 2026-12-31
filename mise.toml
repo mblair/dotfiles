@@ -12,7 +12,9 @@ fmt-check = "oxfmt --check $(find . -maxdepth 1 -name '*.ts' -type f | sort)"
 
 lint = "oxlint --deny-warnings $(find . -maxdepth 1 -name '*.ts' -type f | sort)"
 
-check = "shellcheck -x *.sh"
+check = "shellcheck -x -P SCRIPTDIR *.sh lib/*.sh tests/*.sh vcs.bash"
+
+test = "bash tests/cli-tools.sh && bash tests/vcs.sh && bash tests/ubuntu.sh"
 
 clean = "rm -rf .tsgo-build"
 

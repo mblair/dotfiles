@@ -87,7 +87,7 @@ remove_stale_backend_dir() {
 		[[ "${_backend}" == "${_tool}" ]] || continue
 
 		_tool_dir=${_backend_file%/.mise.backend}
-		if find "${_tool_dir}" -mindepth 1 -maxdepth 1 ! -name .mise.backend -print -quit | grep -q .; then
+		if find "${_tool_dir}" -mindepth 1 -maxdepth 1 ! -name .mise.backend -print -quit | grep . >/dev/null; then
 			echo "Leaving non-empty stale metadata dir: $(display_path "${_tool_dir}")"
 			continue
 		fi

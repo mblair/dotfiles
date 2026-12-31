@@ -1,5 +1,3 @@
-_EMPLOYER="descript"
-
 if [[ $OSTYPE == darwin* ]]; then
 	_EMACS=/opt/homebrew/bin/emacs
 	_EMACS_C="${_EMACS}client"
@@ -90,19 +88,12 @@ if [[ $OSTYPE == darwin* ]]; then
 elif [[ $OSTYPE == linux* ]]; then
 	alias E="${_EMACS_C} -ct"
 	if [[ -d ~/go/bin ]]; then
-		PATH="~/go/bin/:$PATH"
-	fi
-
-	if dpkg -l | grep --silent autojump; then
-		. /usr/share/autojump/autojump.sh
+		PATH="$HOME/go/bin:$PATH"
 	fi
 fi
 
 alias b="brew"
-alias m="mise"
-alias c="clear"
 alias dc="cd"
-alias f="fd -H"
 alias l="ls -lha"
 alias p="ping google.com"
 alias pw="prettier --write --print-width=110"
@@ -115,12 +106,8 @@ alias wattage="system_profiler SPPowerDataType | awk '/Wattage/ {print \$3}'"
 alias battery="pmset -g batt | grep -o '[0-9]*%'"
 alias ocd="open -a /Applications/OpenCode.app"
 
-if [[ -f ~/my_src/private/${_EMPLOYER}_rc ]]; then
-	. ~/my_src/private/${_EMPLOYER}_rc
-fi
-
-if [[ -f ~/my_src/private/matt_rc ]]; then
-	. ~/my_src/private/matt_rc
+if [[ -r ~/my_src/private/zsh/desktop.zsh ]]; then
+	source ~/my_src/private/zsh/desktop.zsh
 fi
 
 cleanup() {
@@ -464,25 +451,6 @@ if command -v mise >/dev/null; then
 	eval "$(command mise activate zsh --shims)"
 fi
 
-if command -v twig >/dev/null 2>&1; then
-	_twig_load() {
-		local shell_init wrapper=$functions[twig]
-		shell_init=$(command twig shell-init zsh) || return
-		eval "$shell_init" || return
-		# Only dispatch if shell-init replaced our wrapper.
-		[[ $functions[twig] != "$wrapper" ]]
-	}
-
-	twig() {
-		_twig_load && twig "$@"
-	}
-
-	_twig_lazy_complete() {
-		_twig_load && _twig_complete "$@"
-	}
-	compdef _twig_lazy_complete twig
-fi
-
 # Added by LM Studio CLI (lms)
 export PATH="$PATH:/Users/matt/.lmstudio/bin"
 # End of LM Studio CLI section
@@ -495,35 +463,17 @@ export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
 if [[ -d "$HOME/.local/bin" ]]; then
-	case ":$PATH:" in
-	*":$HOME/.local/bin:"*) ;;
-	*) export PATH="$HOME/.local/bin:$PATH" ;;
-	esac
+	path=("$HOME/.local/bin" "${(@)path:#$HOME/.local/bin}")
 fi
 
 code_locs() {
 	scc "${1:-.}" --by-file -s code --exclude-dir .git,node_modules,dist,build,coverage,vendor,tmp,out,target,.next,.turbo --no-min-gen --no-large
 }
 
-_fzf_shell="${HOMEBREW_PREFIX:-}/opt/fzf/shell"
-if [[ -n "${HOMEBREW_PREFIX:-}" && -r "$_fzf_shell/key-bindings.zsh" && -r "$_fzf_shell/completion.zsh" ]]; then
-	source "$_fzf_shell/key-bindings.zsh"
-	source "$_fzf_shell/completion.zsh"
-elif command -v fzf >/dev/null; then
-	source <(fzf --zsh)
-fi
-unset _fzf_shell
-
 alias isodate='date -u +"%Y-%m-%dT%H:%M:%SZ"'
 alias tz='date +"%z"'
 
-# Added by Antigravity CLI installer
-export PATH="/Users/matt/.local/bin:$PATH"
-
-# Added by Antigravity CLI installer
-export PATH="/Users/matthew/.local/bin:$PATH"
-
-# Make 4K Descript copies of widescreen GoPro clips.
+# Make 4K copies of widescreen GoPro clips.
 gopro4k() {
   emulate -L zsh
   (( $# )) || { print -u2 'Usage: gopro4k clip.MP4 [more clips ...]'; return 2; }
@@ -553,3 +503,9 @@ gopro4k() {
   done
   return $failed
 }
+
+if [[ $OSTYPE == linux* ]]; then
+	source "${${(%):-%x}:A:h}/zsh-linux"
+else
+	source "${${(%):-%x}:A:h}/zsh-common"
+fi

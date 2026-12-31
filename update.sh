@@ -26,28 +26,12 @@ usage() {
 	echo "  -p, --prefix <prefix>    Repo prefix under ~/<prefix>_src"
 	echo "  -r, --recurse            Recurse into nested directories when a top-level entry is not a git repo"
 	echo "      --recursive          Alias for --recurse"
-	echo "      --recover-dirty      For --prefix descript, run resolve-clones --mode recover on dirty clones skipped during update"
-}
-
-delete_descript_jest_cache_dirs() {
-	while IFS= read -r -d '' _status_entry; do
-		_path=${_status_entry:3}
-		if [[ "${_path}" == .jest-cache/ || "${_path}" == */.jest-cache/ ]]; then
-			echo "Removing untracked ${_path}"
-			rm -rf -- "${_path}"
-		fi
-	done < <(git status --porcelain=v1 -z --untracked-files=normal)
+	echo "      --recover-dirty      Ask the optional repository hook to recover skipped dirty clones"
+	echo "  DOTFILES_UPDATE_HOOK     Absolute path to a Bash script supporting before-repo and recover-dirty"
 }
 
 is_git_repo() {
 	git rev-parse --is-inside-work-tree &>/dev/null
-}
-
-is_linked_git_worktree() {
-	local _worktree_git_dir _common_git_dir
-	_worktree_git_dir=$(git rev-parse --path-format=absolute --git-dir) || return 1
-	_common_git_dir=$(git rev-parse --path-format=absolute --git-common-dir) || return 1
-	[[ "${_worktree_git_dir}" != "${_common_git_dir}" ]]
 }
 
 update_repo_path() {
@@ -60,13 +44,13 @@ update_repo_path() {
 		LAST_PATH_IS_GIT_REPO=true
 		# Linked worktrees share refs with their main clone. Leave their branches
 		# and files alone, and keep LAST_PATH_IS_GIT_REPO true to prevent recursion.
-		if is_linked_git_worktree; then
+		if git_is_linked_worktree; then
 			echo "Skipping linked git worktree: ${_repo_path}"
 			SKIPPED_WORKTREE_REPOS+=("${_repo_path}")
 			return 0
 		fi
-		if [[ "${PREFIX}" == descript ]]; then
-			delete_descript_jest_cache_dirs
+		if [[ -n ${DOTFILES_UPDATE_HOOK:-} ]]; then
+			bash "$DOTFILES_UPDATE_HOOK" before-repo "$PREFIX"
 		fi
 		if git_update; then
 			record_git_update_result "${_repo_path}" 0
@@ -112,59 +96,6 @@ print_repo_group() {
 	done
 }
 
-recover_dirty_descript_clones() {
-	if [[ "${RECOVER_DIRTY}" != true ]]; then
-		return 0
-	fi
-
-	if [[ "${PREFIX}" != descript ]]; then
-		echo "--recover-dirty is only supported with --prefix descript" >&2
-		return 30
-	fi
-
-	if [[ ${#SKIPPED_DIRTY_REPOS[@]} -eq 0 ]]; then
-		echo "No dirty descript repos were skipped; no recovery needed."
-		return 0
-	fi
-
-	if ! command -v mise &>/dev/null; then
-		echo "mise is required for --recover-dirty" >&2
-		return 31
-	fi
-
-	_recoverable_clone_names=()
-	_skipped_nonclone_repos=()
-	for _repo_path in "${SKIPPED_DIRTY_REPOS[@]}"; do
-		_repo_name=$(basename "${_repo_path}")
-		if [[ "${_repo_name}" == "${PREFIX}" ]] || [[ "${_repo_name}" =~ ^${PREFIX}-[0-9]+$ ]]; then
-			_recoverable_clone_names+=("${_repo_name}")
-		else
-			_skipped_nonclone_repos+=("${_repo_name}")
-		fi
-	done
-
-	if [[ ${#_recoverable_clone_names[@]} -eq 0 ]]; then
-		echo "No dirty ${PREFIX} clone directories matched ${PREFIX}{,-<n>}; no recovery needed."
-		return 0
-	fi
-
-	if [[ ${#_skipped_nonclone_repos[@]} -gt 0 ]]; then
-		echo "Skipping dirty non-clone repos from recovery:"
-		for _repo_name in "${_skipped_nonclone_repos[@]}"; do
-			echo "  ${_repo_name}"
-		done
-	fi
-
-	_resolve_args=(run resolve-clones -- -p "${PREFIX}" --mode recover)
-	for _repo_name in "${_recoverable_clone_names[@]}"; do
-		_resolve_args+=(--clone "${_repo_name}")
-	done
-
-	echo "=== update.sh recovery for ${PREFIX} ==="
-	cd "${_HERE}"
-	mise "${_resolve_args[@]}"
-}
-
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 	-p | --prefix)
@@ -201,6 +132,15 @@ if [[ -z "${PREFIX}" ]]; then
 	exit 1
 fi
 
+if [[ -n ${DOTFILES_UPDATE_HOOK:-} && ($DOTFILES_UPDATE_HOOK != /* || ! -f $DOTFILES_UPDATE_HOOK) ]]; then
+	echo "DOTFILES_UPDATE_HOOK must point to an existing absolute path" >&2
+	exit 30
+fi
+if [[ $RECOVER_DIRTY == true && -z ${DOTFILES_UPDATE_HOOK:-} ]]; then
+	echo "--recover-dirty requires DOTFILES_UPDATE_HOOK" >&2
+	exit 30
+fi
+
 _outer_dir=~/"$PREFIX"_src
 
 if [[ -d ${_outer_dir} ]]; then
@@ -228,4 +168,6 @@ print_repo_group "skipped (dirty)" ${SKIPPED_DIRTY_REPOS[@]+"${SKIPPED_DIRTY_REP
 print_repo_group "failed" ${FAILED_REPOS[@]+"${FAILED_REPOS[@]}"}
 
 cd "${_HERE}"
-recover_dirty_descript_clones
+if [[ $RECOVER_DIRTY == true ]]; then
+	bash "$DOTFILES_UPDATE_HOOK" recover-dirty "$PREFIX" ${SKIPPED_DIRTY_REPOS[@]+"${SKIPPED_DIRTY_REPOS[@]}"}
+fi

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 
-_EMPLOYER="google"
-
 if [[ $(uname -s) == "Darwin" ]]; then
 	export HOMEBREW_NO_ASK=1
 fi
 
 # This makes Ctrl-S (forward-search-history) work.
-stty stop undef
+if [[ -t 0 ]]; then
+	stty stop undef
+fi
 
 export HISTSIZE=100000                         #bash history will save this many commands
 export HISTFILESIZE=${HISTSIZE}                #bash will remember this many commands
@@ -143,18 +143,6 @@ export PATH="$HOME/bin:$PATH"
 
 export PATH="$HOME/go/bin:$PATH"
 
-if [[ -f ~/.bash_profile ]]; then
-	_HERE=$(
-		cd $(dirname $(readlink ~/.bash_profile))
-		pwd
-	)
-elif [[ -f ~/.bashrc ]]; then
-	_HERE=$(
-		cd $(dirname $(readlink ~/.bashrc))
-		pwd
-	)
-fi
-
 if [[ "$(uname)" == "Linux" ]]; then
 	PAGER=less
 
@@ -174,13 +162,15 @@ if [[ "$(uname)" == "Linux" ]]; then
 	alias ls='ls --color=auto -p --group-directories-first'
 	alias pstree='pstree -ap' # args & PID
 
-	if [[ -s "$HOME/.bash_profile" ]]; then
+	if [[ -s "$HOME/.bash_profile" && ! "$HOME/.bash_profile" -ef "${BASH_SOURCE[0]}" && -z ${_loading_bash_profile:-} ]]; then
+		_loading_bash_profile=1
 		. "$HOME/.bash_profile"
+		unset _loading_bash_profile
 	fi
 fi
 
-if [[ -f $HOME/my_src/private/${_EMPLOYER}_rc ]]; then
-	. $HOME/my_src/private/${_EMPLOYER}_rc
+if [[ -r $HOME/my_src/private/bash.local ]]; then
+	. "$HOME/my_src/private/bash.local"
 fi
 
 if [[ -d $HOME/.cargo/bin ]]; then
@@ -191,14 +181,15 @@ if [[ -f /usr/share/autojump/autojump.sh ]]; then
 	. /usr/share/autojump/autojump.sh
 fi
 
-. "$HOME/.cargo/env"
+if [[ -r $HOME/.cargo/env ]]; then
+	. "$HOME/.cargo/env"
+fi
 
 # Added by LM Studio CLI (lms)
 export PATH="$PATH:/Users/matt/.lmstudio/bin"
 # End of LM Studio CLI section
 
-# Added by Antigravity CLI installer
-export PATH="/Users/matt/.local/bin:$PATH"
-
-# Added by Antigravity CLI installer
-export PATH="/Users/matthew/.local/bin:$PATH"
+case ":$PATH:" in
+*":$HOME/.local/bin:"*) ;;
+*) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
